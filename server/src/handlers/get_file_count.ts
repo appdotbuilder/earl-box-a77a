@@ -1,26 +1,24 @@
 
+import { db } from '../db';
+import { filesTable } from '../db/schema';
+import { count } from 'drizzle-orm';
 import { type FileCountResponse } from '../schema';
 
 export async function getFileCount(): Promise<FileCountResponse> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to:
-    // 1. Count total number of files in the database
-    // 2. Return the count for display on the UI
+  try {
+    // Query to count total files in the database
+    const result = await db.select({ count: count() })
+      .from(filesTable)
+      .execute();
     
-    try {
-        // TODO: Implement actual database count query
-        // const result = await db.select({ count: count() }).from(filesTable);
-        // const totalFiles = result[0]?.count || 0;
-        
-        // Placeholder count - replace with actual database query result
-        const totalFiles = 0;
-        
-        return {
-            total_files: totalFiles
-        };
-    } catch (error) {
-        return {
-            total_files: 0
-        };
-    }
+    // Extract count from result, default to 0 if no result
+    const totalFiles = result[0]?.count || 0;
+    
+    return {
+      total_files: totalFiles
+    };
+  } catch (error) {
+    console.error('Failed to get file count:', error);
+    throw error;
+  }
 }
