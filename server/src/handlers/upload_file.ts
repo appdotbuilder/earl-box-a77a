@@ -22,8 +22,13 @@ export async function uploadFile(input: UploadFileInput): Promise<UploadFileResp
             .returning()
             .execute();
 
-        // Generate file URL
-        const fileUrl = `${process.env['BASE_URL'] || 'http://localhost:3000'}/file/${accessToken}`;
+        // Generate file URL - Use BASE_URL environment variable for deployed domain
+        const baseUrl = process.env['BASE_URL'] || (
+            process.env['NODE_ENV'] === 'production' 
+                ? 'https://your-domain.com' 
+                : 'http://localhost:3000'
+        );
+        const fileUrl = `${baseUrl}/file/${accessToken}`;
         
         return {
             success: true,

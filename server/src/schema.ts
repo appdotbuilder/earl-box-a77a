@@ -1,6 +1,12 @@
 
 import { z } from 'zod';
 
+// Database configuration - Replace with your actual PostgreSQL connection string
+// Note: The database connection is currently configured in server/src/db/index.ts
+// To use this configuration, update db/index.ts to import DATABASE_URL from this file
+// instead of reading from process.env['APP_DATABASE_URL']
+export const DATABASE_URL = "your_connection_string_here";
+
 // File schema for database representation
 export const fileSchema = z.object({
   id: z.number(),

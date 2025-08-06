@@ -32,7 +32,7 @@ function App() {
     loadFileCount();
   }, [loadFileCount]);
 
-  const handleFileSelect = (file: File) => {
+  const handleFileSelect = async (file: File) => {
     // Check file size limit (200MB)
     const maxSize = 200 * 1024 * 1024;
     if (file.size > maxSize) {
@@ -45,6 +45,9 @@ function App() {
     
     setSelectedFile(file);
     setUploadResult(null);
+    
+    // Automatically start upload
+    await handleUpload(file);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -89,8 +92,9 @@ function App() {
     return interval;
   };
 
-  const handleUpload = async () => {
-    if (!selectedFile) return;
+  const handleUpload = async (file?: File) => {
+    const fileToUpload = file || selectedFile;
+    if (!fileToUpload) return;
 
     setIsUploading(true);
     setUploadResult(null);
@@ -100,11 +104,11 @@ function App() {
 
     try {
       const uploadInput: UploadFileInput = {
-        filename: `${Date.now()}_${selectedFile.name}`,
-        original_name: selectedFile.name,
-        file_path: `/uploads/${Date.now()}_${selectedFile.name}`,
-        file_size: selectedFile.size,
-        mime_type: selectedFile.type || 'application/octet-stream'
+        filename: `${Date.now()}_${fileToUpload.name}`,
+        original_name: fileToUpload.name,
+        file_path: `/uploads/${Date.now()}_${fileToUpload.name}`,
+        file_size: fileToUpload.size,
+        mime_type: fileToUpload.type || 'application/octet-stream'
       };
 
       const result: UploadFileResponse = await trpc.uploadFile.mutate(uploadInput);
@@ -116,6 +120,11 @@ function App() {
       setUploadResult(result);
       
       if (result.success) {
+        // Automatically copy link to clipboard
+        if (result.file_url) {
+          await copyToClipboard(result.file_url);
+        }
+        
         // Refresh file count
         await loadFileCount();
         // Clear selected file
@@ -180,9 +189,9 @@ function App() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* Drag & Drop Area */}
+            {/* Compact Drag & Drop Area */}
             <div
-              className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+              className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors ${
                 dragActive
                   ? 'border-blue-400 bg-blue-50'
                   : 'border-gray-300 hover:border-gray-400'
@@ -192,13 +201,13 @@ function App() {
               onDragOver={handleDrag}
               onDrop={handleDrop}
             >
-              <div className="space-y-4">
-                <File className="h-12 w-12 mx-auto text-gray-400" />
+              <div className="space-y-2">
+                <File className="h-8 w-8 mx-auto text-gray-400" />
                 <div>
-                  <p className="text-lg font-medium text-gray-700">
-                    Drag & drop your file here
+                  <p className="text-base font-medium text-gray-700">
+                    Drop files here or click to browse
                   </p>
-                  <p className="text-gray-500">or click to browse</p>
+                  <p className="text-sm text-gray-500">Max 200MB • Upload starts automatically</p>
                 </div>
                 <Input
                   ref={fileInputRef}
@@ -206,7 +215,6 @@ function App() {
                   onChange={handleFileChange}
                   className="max-w-xs mx-auto"
                 />
-                <p className="text-sm text-gray-400">Maximum file size: 200MB</p>
               </div>
             </div>
 
@@ -238,25 +246,7 @@ function App() {
               </div>
             )}
 
-            {/* Upload Button */}
-            <Button
-              onClick={handleUpload}
-              disabled={!selectedFile || isUploading}
-              className="w-full"
-              size="lg"
-            >
-              {isUploading ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Uploading...
-                </>
-              ) : (
-                <>
-                  <Upload className="h-4 w-4 mr-2" />
-                  Upload File
-                </>
-              )}
-            </Button>
+
           </CardContent>
         </Card>
 
@@ -275,7 +265,7 @@ function App() {
                       {uploadResult.file_url && (
                         <div className="space-y-2">
                           <p className="text-sm text-green-700">
-                            Your file is ready! Share this link:
+                            📋 Link copied to clipboard automatically! You can also copy it manually:
                           </p>
                           <div className="flex gap-2">
                             <Input
@@ -317,8 +307,10 @@ function App() {
                 <div className="space-y-2">
                   <p className="font-medium">📋 How it works:</p>
                   <ul className="text-sm space-y-1 ml-4">
-                    <li>• Upload any file up to 200MB</li>
+                    <li>• Drop or select files up to 200MB</li>
+                    <li>• Upload starts automatically</li>
                     <li>• Get a unique shareable link instantly</li>
+                    <li>• Link is copied to clipboard automatically</li>
                     <li>• Files are stored securely and persistently</li>
                     <li>• No registration required</li>
                   </ul>
