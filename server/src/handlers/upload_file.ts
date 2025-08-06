@@ -3,8 +3,9 @@ import { db } from '../db';
 import { filesTable } from '../db/schema';
 import { type UploadFileInput, type UploadFileResponse } from '../schema';
 import { randomBytes } from 'crypto';
+import type { Context } from '../index';
 
-export async function uploadFile(input: UploadFileInput): Promise<UploadFileResponse> {
+export async function uploadFile(input: UploadFileInput, ctx: Context): Promise<UploadFileResponse> {
     try {
         // Generate unique access token
         const accessToken = randomBytes(32).toString('hex');
@@ -22,12 +23,8 @@ export async function uploadFile(input: UploadFileInput): Promise<UploadFileResp
             .returning()
             .execute();
 
-        // Generate file URL - Use BASE_URL environment variable for deployed domain
-        const baseUrl = process.env['BASE_URL'] || (
-            process.env['NODE_ENV'] === 'production' 
-                ? 'https://your-domain.com' 
-                : 'http://localhost:3000'
-        );
+        // Generate file URL dynamically based on request context
+        const baseUrl = ctx.req.headers['x-forwarded-proto'] === 'https' ? `https://${ctx.req.headers.host}` : `http://${ctx.req.headers.host}`;
         const fileUrl = `${baseUrl}/file/${accessToken}`;
         
         return {

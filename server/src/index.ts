@@ -1,7 +1,6 @@
 
 import { initTRPC } from '@trpc/server';
 import { createHTTPServer } from '@trpc/server/adapters/standalone';
-import 'dotenv/config';
 import cors from 'cors';
 import superjson from 'superjson';
 
@@ -10,7 +9,16 @@ import { uploadFile } from './handlers/upload_file';
 import { getFile } from './handlers/get_file';
 import { getFileCount } from './handlers/get_file_count';
 
-const t = initTRPC.create({
+export interface Context {
+  req: {
+    headers: {
+      host?: string;
+      'x-forwarded-proto'?: string;
+    };
+  };
+}
+
+const t = initTRPC.context<Context>().create({
   transformer: superjson,
 });
 
@@ -24,7 +32,7 @@ const appRouter = router({
   
   uploadFile: publicProcedure
     .input(uploadFileInputSchema)
-    .mutation(({ input }) => uploadFile(input)),
+    .mutation(({ input, ctx }) => uploadFile(input, ctx)),
   
   getFile: publicProcedure
     .input(getFileInputSchema)
@@ -43,8 +51,8 @@ async function start() {
       cors()(req, res, next);
     },
     router: appRouter,
-    createContext() {
-      return {};
+    createContext({ req }) {
+      return { req: { headers: req.headers } };
     },
   });
   server.listen(port);

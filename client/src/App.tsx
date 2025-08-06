@@ -45,8 +45,6 @@ function App() {
     
     setSelectedFile(file);
     setUploadResult(null);
-    
-    // Automatically start upload
     await handleUpload(file);
   };
 

@@ -5,6 +5,7 @@ import { db } from '../db';
 import { filesTable } from '../db/schema';
 import { type UploadFileInput } from '../schema';
 import { uploadFile } from '../handlers/upload_file';
+import { type Context } from '../index';
 import { eq } from 'drizzle-orm';
 
 // Test input data
@@ -16,12 +17,22 @@ const testInput: UploadFileInput = {
     mime_type: 'image/jpeg'
 };
 
+// Mock context for testing
+const mockContext: Context = {
+    req: {
+        headers: {
+            host: 'localhost:3000',
+            'x-forwarded-proto': 'http'
+        }
+    }
+};
+
 describe('uploadFile', () => {
     beforeEach(createDB);
     afterEach(resetDB);
 
     it('should upload file successfully', async () => {
-        const result = await uploadFile(testInput);
+        const result = await uploadFile(testInput, mockContext);
 
         // Verify response structure
         expect(result.success).toBe(true);
@@ -32,13 +43,13 @@ describe('uploadFile', () => {
         // Verify access token format (64 hex characters)
         expect(result.access_token).toMatch(/^[0-9a-f]{64}$/);
         
-        // Verify file URL format
+        // Verify file URL format with dynamic host
         expect(result.file_url).toContain(result.access_token);
-        expect(result.file_url).toMatch(/^https?:\/\/.*\/file\/[0-9a-f]{64}$/);
+        expect(result.file_url).toBe(`http://localhost:3000/file/${result.access_token}`);
     });
 
     it('should save file metadata to database', async () => {
-        const result = await uploadFile(testInput);
+        const result = await uploadFile(testInput, mockContext);
         
         // Ensure access token exists before using it
         expect(result.access_token).toBeDefined();
@@ -67,8 +78,8 @@ describe('uploadFile', () => {
         const input1 = { ...testInput, filename: 'file1.jpg' };
         const input2 = { ...testInput, filename: 'file2.jpg' };
 
-        const result1 = await uploadFile(input1);
-        const result2 = await uploadFile(input2);
+        const result1 = await uploadFile(input1, mockContext);
+        const result2 = await uploadFile(input2, mockContext);
 
         expect(result1.success).toBe(true);
         expect(result2.success).toBe(true);
@@ -91,7 +102,7 @@ describe('uploadFile', () => {
             file_size: 200 * 1024 * 1024 // 200MB (at limit)
         };
 
-        const result = await uploadFile(largeFileInput);
+        const result = await uploadFile(largeFileInput, mockContext);
 
         expect(result.success).toBe(true);
         expect(result.access_token).toBeDefined();
@@ -114,7 +125,7 @@ describe('uploadFile', () => {
             mime_type: 'application/pdf'
         };
 
-        const result = await uploadFile(pdfInput);
+        const result = await uploadFile(pdfInput, mockContext);
 
         expect(result.success).toBe(true);
         expect(result.access_token).toBeDefined();
@@ -128,5 +139,45 @@ describe('uploadFile', () => {
         expect(files[0].mime_type).toEqual('application/pdf');
         expect(files[0].filename).toEqual('document.pdf');
         expect(files[0].original_name).toEqual('Important Document.pdf');
+    });
+
+    it('should generate HTTPS URLs when x-forwarded-proto is https', async () => {
+        const httpsContext: Context = {
+            req: {
+                headers: {
+                    host: 'earlbox.com',
+                    'x-forwarded-proto': 'https'
+                }
+            }
+        };
+
+        const result = await uploadFile(testInput, httpsContext);
+
+        expect(result.success).toBe(true);
+        expect(result.file_url).toBeDefined();
+        expect(result.access_token).toBeDefined();
+        
+        // Verify HTTPS URL generation
+        expect(result.file_url).toBe(`https://earlbox.com/file/${result.access_token}`);
+    });
+
+    it('should generate HTTP URLs when x-forwarded-proto is not https', async () => {
+        const httpContext: Context = {
+            req: {
+                headers: {
+                    host: 'localhost:8080',
+                    'x-forwarded-proto': 'http'
+                }
+            }
+        };
+
+        const result = await uploadFile(testInput, httpContext);
+
+        expect(result.success).toBe(true);
+        expect(result.file_url).toBeDefined();
+        expect(result.access_token).toBeDefined();
+        
+        // Verify HTTP URL generation
+        expect(result.file_url).toBe(`http://localhost:8080/file/${result.access_token}`);
     });
 });
